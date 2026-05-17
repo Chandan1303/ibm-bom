@@ -10,10 +10,12 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
+const allowedOrigins = process.env.VERCEL_URL
+  ? [`https://${process.env.VERCEL_URL}`, 'http://localhost:5173']
+  : [process.env.CORS_ORIGIN || 'http://localhost:5173'];
+
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || process.env.VERCEL_URL
-    ? [`https://${process.env.VERCEL_URL}`, 'http://localhost:5173']
-    : 'http://localhost:5173',
+  origin: allowedOrigins,
   credentials: true
 }));
 app.use(express.json());
@@ -53,31 +55,28 @@ app.use((req, res) => {
   });
 });
 
-// Start server
-const server = app.listen(PORT, () => {
-  console.log('=================================');
-  console.log('🚀 RepoMind AI Backend Server');
-  console.log('=================================');
-  console.log(`📡 Server running on port ${PORT}`);
-  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔗 API URL: http://localhost:${PORT}/api`);
-  console.log('=================================');
-});
-
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('SIGTERM signal received: closing HTTP server');
-  server.close(() => {
-    console.log('HTTP server closed');
+// Start server (only when not running on Vercel serverless)
+if (!process.env.VERCEL) {
+  const server = app.listen(PORT, () => {
+    console.log('=================================');
+    console.log('🚀 RepoMind AI Backend Server');
+    console.log('=================================');
+    console.log(`📡 Server running on port ${PORT}`);
+    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🔗 API URL: http://localhost:${PORT}/api`);
+    console.log('=================================');
   });
-});
 
-process.on('SIGINT', () => {
-  console.log('\nSIGINT signal received: closing HTTP server');
-  server.close(() => {
-    console.log('HTTP server closed');
-    process.exit(0);
+  process.on('SIGTERM', () => {
+    server.close(() => console.log('HTTP server closed'));
   });
-});
+
+  process.on('SIGINT', () => {
+    server.close(() => { console.log('HTTP server closed'); process.exit(0); });
+  });
+}
+
+// Export for Vercel serverless
+module.exports = app;
 
 // Made with Bob
