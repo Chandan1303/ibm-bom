@@ -7,8 +7,15 @@ const repositoryParser = require('../services/repositoryParser');
 const cacheManager = require('../cache/cacheManager');
 
 // Configure multer for file uploads
+// On Vercel serverless, use /tmp (only writable directory)
+const uploadDir = process.env.VERCEL ? '/tmp/uploads' : './uploads';
+
 const storage = multer.diskStorage({
-  destination: './uploads/',
+  destination: (req, file, cb) => {
+    const fs = require('fs');
+    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+    cb(null, uploadDir);
+  },
   filename: (req, file, cb) => {
     const uniqueName = `${uuidv4()}.zip`;
     cb(null, uniqueName);
@@ -46,7 +53,8 @@ const uploadRepository = async (req, res, next) => {
 
     const file = req.file;
     const repoId = uuidv4();
-    const extractPath = path.join('./uploads', repoId);
+    const uploadDir = process.env.VERCEL ? '/tmp/uploads' : './uploads';
+    const extractPath = path.join(uploadDir, repoId);
 
     console.log(`Processing upload: ${file.originalname} (${file.size} bytes)`);
 
